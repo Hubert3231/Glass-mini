@@ -1,0 +1,70 @@
+<!doctype html><meta charset="utf-8"><style>
+:root{--bg:#dfe5ee;--fg:#1c2230;--card:#fff;--soft:#0000000f;--ac:#3a6df0}
+@media(prefers-color-scheme:dark){:root{--bg:#20242d;--fg:#e8ebf2;--card:#343a47;--soft:#ffffff14}}
+*{box-sizing:border-box;margin:0;font:13px "Segoe UI Variable","Segoe UI",sans-serif;color:var(--fg)}
+body{background:var(--bg);overflow:hidden;user-select:none;display:flex;flex-direction:column;height:100vh}
+header{display:flex;flex-direction:column;height:88px;flex:none;position:relative}
+.row{display:flex;align-items:center;gap:4px;padding:0 8px;height:44px}
+button{border:0;background:none;min-width:30px;height:30px;border-radius:8px;cursor:pointer;transition:background .2s,transform .15s}
+button:hover{background:var(--soft)}button:active{transform:scale(.9)}
+#tabs{display:flex;flex:1;gap:3px;min-width:0;align-items:center}
+.tab{display:flex;align-items:center;gap:6px;flex:0 1 220px;min-width:36px;height:32px;padding:0 8px;border-radius:10px;overflow:hidden;transition:flex .3s cubic-bezier(.3,.8,.2,1),background .2s}
+.tab.in{animation:in .3s cubic-bezier(.3,.8,.2,1)}@keyframes in{from{flex-basis:0;opacity:0;transform:scale(.9)}}
+.tab:hover{background:var(--soft)}.tab.on{background:var(--card);box-shadow:0 1px 5px #0002}
+.tab span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tab img{width:16px;height:16px}
+#box{flex:1;display:flex;background:var(--card);border-radius:8px;transition:all .35s cubic-bezier(.3,.8,.2,1)}
+#q{flex:1;min-width:0;border:0;outline:0;background:none;padding:7px 12px}#box:focus-within{box-shadow:0 0 0 3px #3a6df066}
+.glass .tabs{order:2}.glass .nav{justify-content:center}
+.glass #box{flex:0 1 560px;margin:0 auto;border-radius:18px;background:color-mix(in srgb,var(--card) 70%,transparent)}
+.glass #box:focus-within{flex-basis:760px}.glass #q{text-align:center}.glass #q:focus{text-align:left}
+.glass .tab{flex:1 1 0;justify-content:center;border-radius:16px;background:var(--soft)}.glass .tab.on{background:var(--card)}.glass .tab span{flex:0 1 auto}
+.glass button{border-radius:50%}
+.glass{background:linear-gradient(120deg,color-mix(in srgb,var(--bg),#a9c8ff 35%),var(--bg),color-mix(in srgb,var(--bg),#e3b8ff 25%))}
+#load{position:absolute;bottom:0;left:0;height:2px;width:0;background:var(--ac);opacity:0}
+.loading #load{width:85%;opacity:1;transition:width 6s cubic-bezier(.1,.8,.2,1)}
+#panel{display:none;margin:4px auto;width:min(720px,94%);background:var(--card);border-radius:18px;padding:8px;box-shadow:0 12px 40px #0003;overflow:auto;animation:pop .25s cubic-bezier(.3,.8,.2,1)}
+@keyframes pop{from{opacity:0;transform:translateY(-10px) scale(.97)}}
+.it{display:flex;gap:10px;padding:9px 12px;border-radius:10px;cursor:pointer;white-space:nowrap;overflow:hidden}.it small{opacity:.55;overflow:hidden;text-overflow:ellipsis}
+.it:hover,.it.sel{background:var(--soft)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<header>
+<div class="row tabs"><div id="tabs"></div><button data-c="new" title="Nowa karta (Ctrl+T)">＋</button></div>
+<div class="row nav"><button data-c="back" title="Wstecz">‹</button><button data-c="fwd" title="Dalej">›</button><button data-c="reload" id="rl" title="Odśwież">⟳</button>
+<div id="box"><input id="q" placeholder="Szukaj lub wpisz adres" spellcheck="false" autocomplete="off"><button data-c="star" id="star" title="Zakładka (Ctrl+D)">☆</button></div>
+<button data-c="downloads" title="Pobrane">⭳</button><button id="menu" title="Menu">☰</button></div>
+<div id="load"></div></header><div id="panel"></div>
+<script>
+const $=i=>document.getElementById(i),send=(c,v='')=>chrome.webview.postMessage(JSON.stringify({c,v:String(v)}));
+let S={},mode='',items=[],sel=-1,seen=new Set(),timer;
+const el=(t,cls,text)=>{const e=document.createElement(t);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+function open(m){mode=m;$('panel').style.display=m?'block':'none';send('overlay',m?1:0)}
+function row(a,b,fn){const r=el('div','it');r.append(el('span','',a),el('small','',b));r.onmousedown=e=>{e.preventDefault();fn()};$('panel').append(r)}
+function go(v){open('');$('q').blur();send('go',v)}
+function menu(){$('panel').replaceChildren();
+ row('Styl: '+(S.style=='glass'?'Glass style':'Klasyczny'),'kliknij, aby zmienić',()=>send('set','style'));
+ for(const[k,n,h]of[['ads','Blokuj reklamy i trackery','mniej danych i RAM (nie na Spotify)'],['noImg','Oszczędzanie internetu','bez obrazków'],['sleep','Usypiaj karty','po 5 minutach bez dźwięku'],['autoplay','Autoodtwarzanie','po ponownym uruchomieniu']])
+  row((S[k]?'✓ ':'○ ')+n,h,()=>send('set',k));
+ row('Wyczyść dane przeglądania','historia, ciasteczka, pamięć podręczna',()=>{open('');send('clear')})}
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>send(b.dataset.c));
+$('menu').onclick=()=>{if(mode=='menu')return open('');open('menu');menu()};
+const q=$('q');
+q.onfocus=()=>{q.select();open('sug');$('panel').replaceChildren();send('suggest','')};
+q.onblur=()=>{if(mode=='sug')open('')};
+q.oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>send('suggest',q.value),120)};
+q.onkeydown=e=>{const r=[...$('panel').children];
+ if(e.key=='Enter')go(sel<0?q.value:items[sel].url);
+ else if(e.key=='Escape'){open('');q.blur()}
+ else if(e.key.startsWith('Arrow')&&r.length&&/Up|Down/.test(e.key)){e.preventDefault();sel=(sel+(e.key=='ArrowDown'?1:sel<0?0:-1)+r.length)%r.length;r.forEach((x,i)=>x.classList.toggle('sel',i==sel))}};
+chrome.webview.onmessage=({data:m})=>{
+ if(m.type=='focus'){q.blur();q.focus()}
+ if(m.type=='sug'&&mode=='sug'&&(m.q==q.value||m.q=='')){items=m.items;sel=-1;$('panel').replaceChildren();items.forEach(i=>row(i.title||i.url,i.title?i.url:'',()=>go(i.url)))}
+ if(m.type!='state')return;S=m;
+ document.body.className=(m.style=='glass'?'glass ':'')+(m.loading?'loading':'');
+ $('tabs').replaceChildren(...m.tabs.map(t=>{const d=el('div','tab'+(t.active?' on':'')+(seen.has(t.id)?'':' in'));seen.add(t.id);d.title=t.title;
+  if(t.icon){const i=el('img');i.src=t.icon;d.append(i)}
+  const x=el('button','','×');x.onclick=e=>{e.stopPropagation();send('close',t.id)};
+  d.append(el('span','',(t.priv?'🕶 ':'')+t.title),x);d.onclick=()=>send('sel',t.id);d.onauxclick=e=>{if(e.button==1)send('close',t.id)};return d}));
+ if(document.activeElement!=q)q.value=m.url;$('star').textContent=m.star?'★':'☆';$('rl').textContent=m.loading?'✕':'⟳';
+ if(mode=='menu')menu()};
+</script>
