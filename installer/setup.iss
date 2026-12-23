@@ -1,6 +1,6 @@
 [Setup]
 AppName=Glass Mini
-AppVersion=1.0.0
+AppVersion=1.0.1
 DefaultDirName={autopf}\Glass Mini
 DefaultGroupName=Glass Mini
 PrivilegesRequired=lowest

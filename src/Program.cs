@@ -2,7 +2,9 @@ using System; using System.Collections.Generic; using System.Drawing; using Syst
 using Microsoft.Web.WebView2.Core; using Microsoft.Web.WebView2.WinForms;
 
 static class Program {
-  [STAThread] static void Main(){ ServicePointManager.SecurityProtocol|=SecurityProtocolType.Tls12; Application.EnableVisualStyles(); Application.Run(new Browser()); }
+  [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr v);
+  [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+  [STAThread] static void Main(){ ServicePointManager.SecurityProtocol|=SecurityProtocolType.Tls12; try{ if(!SetProcessDpiAwarenessContext((IntPtr)(-4))) SetProcessDPIAware(); }catch{ SetProcessDPIAware(); } Application.EnableVisualStyles(); Application.Run(new Browser()); }
 }
 class Tab { public int Id; public string Url="", Title="Nowa karta", Icon=""; public bool Private, Loading; public WebView2 View; public DateTime Seen=DateTime.Now; }
 class Item { public string url{get;set;} public string title{get;set;} }
@@ -12,7 +14,7 @@ class Data { public string style="classic"; public bool ads=true, noImg=false, s
 class Browser : Form {
   readonly JavaScriptSerializer js=new JavaScriptSerializer{MaxJsonLength=int.MaxValue};
   readonly WebView2 ui=new WebView2(); readonly List<Tab> tabs=new List<Tab>(); Tab cur; Data d=new Data(); CoreWebView2Environment env;
-  string dir; int nextId=1; bool overlay, full; const int Bar=88;
+  string dir; int nextId=1, overlay; bool full; const int Bar=88;
   static readonly string[] Ads={"doubleclick.net","googlesyndication.com","googleadservices.com","google-analytics.com","adnxs.com","taboola.com","outbrain.com","criteo.com","scorecardresearch.com","hotjar.com","adsrvr.org","rubiconproject.com"};
 
   public Browser(){
@@ -23,15 +25,23 @@ class Browser : Form {
     try{ d=js.Deserialize<Data>(File.ReadAllText(Path.Combine(dir,"data.json")))??d; }catch{}
     Controls.Add(ui); Resize+=(s,e)=>Arrange(); Load+=async(s,e)=>await Init(); FormClosing+=(s,e)=>Save();
   }
+  [System.Runtime.InteropServices.DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h,int a,ref int v,int size);
+  protected override void OnHandleCreated(EventArgs e){
+    base.OnHandleCreated(e);
+    int dark=Equals(Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1),0)?1:0;
+    int color=dark==1?0x2D2420:0xEEE5DF; BackColor=ColorTranslator.FromWin32(color);
+    DwmSetWindowAttribute(Handle,20,ref dark,4); DwmSetWindowAttribute(Handle,35,ref color,4);
+    try{ Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath); }catch{}
+  }
   async Task Init(){
     try{
-      var opt=new CoreWebView2EnvironmentOptions(d.autoplay?"--autoplay-policy=no-user-gesture-required":"--autoplay-policy=document-user-activation-required");
+      var opt=new CoreWebView2EnvironmentOptions(d.autoplay?"--autoplay-policy=no-user-gesture-required":"");
       env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(dir,"profile"),opt);
       await ui.EnsureCoreWebView2Async(env);
     }catch(Exception ex){ MessageBox.Show("Nie udało się uruchomić WebView2. Zainstaluj „Microsoft Edge WebView2 Runtime”.\n\n"+ex.Message); Close(); return; }
     ui.CoreWebView2.Settings.AreDefaultContextMenusEnabled=false;
     ui.CoreWebView2.WebMessageReceived+=async(s,e)=>await OnUi(js.Deserialize<Dictionary<string,object>>(e.TryGetWebMessageAsString()));
-    ui.KeyDown+=Keys_;
+    ui.KeyDown+=Keys_; ui.LostFocus+=(s,e)=>Post(new{type="closeall"});
     ui.CoreWebView2.NavigationCompleted+=async(s,e)=>{
       if(tabs.Count>0)return;
       foreach(var u in d.session) tabs.Add(new Tab{Id=nextId++,Url=u,Title=u}); // lazy: widok powstaje po kliknięciu
@@ -42,10 +52,12 @@ class Browser : Form {
     var t=new Timer{Interval=30000}; t.Tick+=async(s,e)=>await Sleep(); t.Start();
   }
   void Arrange(){
-    ui.Visible=!full; ui.SetBounds(0,0,ClientSize.Width,overlay?ClientSize.Height:Bar*DeviceDpi/96);
-    int top=full?0:Bar*DeviceDpi/96;
+    int bar=Bar*DeviceDpi/96; bool home=cur!=null&&cur.View==null;
+    ui.Visible=!full;
+    ui.SetBounds(0,0,ClientSize.Width,home?ClientSize.Height:overlay>0?Math.Min(ClientSize.Height,overlay*DeviceDpi/96):bar);
+    int top=full?0:bar;
     if(cur?.View!=null) cur.View.SetBounds(0,top,ClientSize.Width,ClientSize.Height-top);
-    if(overlay) ui.BringToFront();
+    if(overlay>0||home) ui.BringToFront();
   }
   async Task NewTab(string url,bool priv){ var t=new Tab{Id=nextId++,Url=url,Private=priv}; tabs.Add(t); await Select(t); if(url=="") FocusBar(); }
   void FocusBar(){ ui.Focus(); Post(new{type="focus"}); }
@@ -96,7 +108,7 @@ class Browser : Form {
     q=q.Trim(); if(q=="")return;
     var url=q.Contains("://")?q:(!q.Contains(" ")&&(q.Contains(".")||q.StartsWith("localhost"))?"https://"+q:"https://www.google.com/search?q="+Uri.EscapeDataString(q));
     cur.Url=url;
-    if(cur.View==null){ await Create(cur); cur.View.Visible=true; Arrange(); } else try{ cur.View.CoreWebView2.Navigate(url); }catch{}
+    if(cur.View==null){ await Create(cur); cur.View.Visible=true; Arrange(); Send(); } else try{ cur.View.CoreWebView2.Navigate(url); }catch{}
     cur.View.Focus();
   }
   async Task OnUi(Dictionary<string,object> m){
@@ -110,11 +122,11 @@ class Browser : Form {
       case "back": if(w?.CanGoBack==true)w.GoBack(); break;
       case "fwd": if(w?.CanGoForward==true)w.GoForward(); break;
       case "reload": if(cur.Loading)w?.Stop(); else w?.Reload(); break;
-      case "star": if(cur.Url!=""){ if(d.marks.RemoveAll(x=>x.url==cur.Url)==0)d.marks.Add(new Item{url=cur.Url,title=cur.Title}); Save(); Send(); } break;
+      case "star": if(cur.Url!=""){ if(d.marks.RemoveAll(x=>x.url==cur.Url)==0)d.marks.Add(new Item{url=cur.Url,home=cur.View==null,marks=d.marks.Take(8),title=cur.Title}); Save(); Send(); } break;
       case "set": if(v=="style")d.style=d.style=="classic"?"glass":"classic"; else if(v=="ads")d.ads=!d.ads; else if(v=="noImg")d.noImg=!d.noImg; else if(v=="sleep")d.sleep=!d.sleep; else if(v=="autoplay")d.autoplay=!d.autoplay; Save(); Send(); break;
-      case "downloads": if(w!=null){ overlay=false; Arrange(); w.OpenDefaultDownloadDialog(); } break;
+      case "downloads": if(w!=null){ overlay=0; Arrange(); w.OpenDefaultDownloadDialog(); } break;
       case "clear": d.history.Clear(); if(w!=null)await w.Profile.ClearBrowsingDataAsync(); Save(); break;
-      case "overlay": overlay=v=="1"; Arrange(); break;
+      case "overlay": int.TryParse(v,out overlay); Arrange(); break;
       case "suggest": await Suggest(v); break;
     }
   }

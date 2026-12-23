@@ -27,18 +27,41 @@ button:hover{background:var(--soft)}button:active{transform:scale(.9)}
 .it{display:flex;gap:10px;padding:9px 12px;border-radius:10px;cursor:pointer;white-space:nowrap;overflow:hidden}.it small{opacity:.55;overflow:hidden;text-overflow:ellipsis}
 .it:hover,.it.sel{background:var(--soft)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+button{display:grid;place-items:center;flex:none;width:32px}
+svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#star.on svg{fill:#f5b301;stroke:#f5b301}
+.tab button{width:20px;min-width:20px;height:20px;opacity:0}.tab:hover button,.tab.on button{opacity:.7}
+#box{height:34px;border:1px solid var(--soft);border-radius:17px;align-items:center}
+#panel{flex:none;max-height:420px}
+#home{display:none;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:28px;position:relative;margin:0 8px 8px;border-radius:20px;overflow:hidden;background:linear-gradient(180deg,#7fb2ff,#c9b8ff 55%,#ffd1c1)}
+.home #home{display:flex}.home #panel{position:absolute;top:88px;left:0;right:0;margin:4px auto;z-index:2}
+#home::after{content:"";position:absolute;left:-10%;right:-10%;bottom:-45%;height:75%;border-radius:50%;background:linear-gradient(#4f7f8f,#1f3a52)}
+#home>*{z-index:1}#clock{font-size:64px;font-weight:300;color:#fff}
+#big{width:min(560px,85%);height:48px;border-radius:24px;background:#ffffffc0;color:#333;font-size:15px;box-shadow:0 8px 30px #0002}
+#big:hover{background:#fff}
+#tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;max-width:560px}
+.tile{width:104px;height:84px;border-radius:18px;background:#ffffffb0;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center}
+.tile:hover{background:#fff;transform:translateY(-3px)}
+.tile b,.tile span{color:#1c2230}.tile b{font-size:22px}.tile span{max-width:90px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@media(prefers-color-scheme:dark){#home{background:linear-gradient(180deg,#141a3a,#3b2d63 60%,#8a5570)}}
 </style>
 <header>
-<div class="row tabs"><div id="tabs"></div><button data-c="new" title="Nowa karta (Ctrl+T)">＋</button></div>
-<div class="row nav"><button data-c="back" title="Wstecz">‹</button><button data-c="fwd" title="Dalej">›</button><button data-c="reload" id="rl" title="Odśwież">⟳</button>
-<div id="box"><input id="q" placeholder="Szukaj lub wpisz adres" spellcheck="false" autocomplete="off"><button data-c="star" id="star" title="Zakładka (Ctrl+D)">☆</button></div>
-<button data-c="downloads" title="Pobrane">⭳</button><button id="menu" title="Menu">☰</button></div>
-<div id="load"></div></header><div id="panel"></div>
+<div class="row tabs"><div id="tabs"></div><button data-c="new" title="Nowa karta (Ctrl+T)"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+<div class="row nav"><button data-c="back" title="Wstecz"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button data-c="fwd" title="Dalej"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><button data-c="reload" id="rl" title="Odśwież"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></button>
+<div id="box"><input id="q" placeholder="Szukaj lub wpisz adres" spellcheck="false" autocomplete="off"><button data-c="star" id="star" title="Zakładka (Ctrl+D)"><svg viewBox="0 0 24 24"><path d="M12 4l2.4 5 5.6.7-4 3.9 1 5.4-5-2.7-5 2.7 1-5.4-4-3.9 5.6-.7z"/></svg></button></div>
+<button data-c="downloads" title="Pobrane"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button><button id="menu" title="Menu"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button></div>
+<div id="load"></div></header><div id="panel"></div><main id="home"><div id="clock"></div><button id="big">Szukaj lub wpisz adres</button><div id="tiles"></div></main>
 <script>
 const $=i=>document.getElementById(i),send=(c,v='')=>chrome.webview.postMessage(JSON.stringify({c,v:String(v)}));
 let S={},mode='',items=[],sel=-1,seen=new Set(),timer;
 const el=(t,cls,text)=>{const e=document.createElement(t);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
-function open(m){mode=m;$('panel').style.display=m?'block':'none';send('overlay',m?1:0)}
+function open(m){mode=m;$('panel').style.display=m?'block':'none';fit()}
+function fit(){const p=$('panel');send('overlay',mode&&p.offsetHeight?100+p.offsetHeight:0)}
+$('big').onclick=()=>q.focus();
+const tick=()=>$('clock').textContent=new Date().toLocaleTimeString('pl',{hour:'2-digit',minute:'2-digit'});tick();setInterval(tick,10000);
+document.addEventListener('mousedown',e=>{if(mode=='menu'&&!e.target.closest('#panel,#menu'))open('')});
+function tiles(marks){const base=[['YouTube','https://youtube.com'],['Spotify','https://open.spotify.com'],['Gmail','https://mail.google.com'],['GitHub','https://github.com']].map(([title,url])=>({title,url}));
+ $('tiles').replaceChildren(...base.concat(marks).slice(0,8).map(i=>{const b=el('button','tile'),n=i.title||i.url;b.append(el('b','',n[0]),el('span','',n));b.onclick=()=>go(i.url);return b}))}
 function row(a,b,fn){const r=el('div','it');r.append(el('span','',a),el('small','',b));r.onmousedown=e=>{e.preventDefault();fn()};$('panel').append(r)}
 function go(v){open('');$('q').blur();send('go',v)}
 function menu(){$('panel').replaceChildren();
@@ -47,9 +70,9 @@ function menu(){$('panel').replaceChildren();
   row((S[k]?'✓ ':'○ ')+n,h,()=>send('set',k));
  row('Wyczyść dane przeglądania','historia, ciasteczka, pamięć podręczna',()=>{open('');send('clear')})}
 document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>send(b.dataset.c));
-$('menu').onclick=()=>{if(mode=='menu')return open('');open('menu');menu()};
+$('menu').onclick=()=>{if(mode=='menu')return open('');open('menu');menu();fit()};
 const q=$('q');
-q.onfocus=()=>{q.select();open('sug');$('panel').replaceChildren();send('suggest','')};
+q.onfocus=()=>{q.select();$('panel').replaceChildren();open('');mode='sug';send('suggest','')};
 q.onblur=()=>{if(mode=='sug')open('')};
 q.oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>send('suggest',q.value),120)};
 q.onkeydown=e=>{const r=[...$('panel').children];
@@ -57,14 +80,16 @@ q.onkeydown=e=>{const r=[...$('panel').children];
  else if(e.key=='Escape'){open('');q.blur()}
  else if(e.key.startsWith('Arrow')&&r.length&&/Up|Down/.test(e.key)){e.preventDefault();sel=(sel+(e.key=='ArrowDown'?1:sel<0?0:-1)+r.length)%r.length;r.forEach((x,i)=>x.classList.toggle('sel',i==sel))}};
 chrome.webview.onmessage=({data:m})=>{
+ if(m.type=='closeall'){open('');q.blur()}
  if(m.type=='focus'){q.blur();q.focus()}
- if(m.type=='sug'&&mode=='sug'&&(m.q==q.value||m.q=='')){items=m.items;sel=-1;$('panel').replaceChildren();items.forEach(i=>row(i.title||i.url,i.title?i.url:'',()=>go(i.url)))}
+ if(m.type=='sug'&&mode=='sug'&&(m.q==q.value||m.q=='')){items=m.items;sel=-1;$('panel').replaceChildren();items.forEach(i=>row(i.title||i.url,i.title?i.url:'',()=>go(i.url)));$('panel').style.display=items.length?'block':'none';fit()}
  if(m.type!='state')return;S=m;
- document.body.className=(m.style=='glass'?'glass ':'')+(m.loading?'loading':'');
+ document.body.className=(m.style=='glass'?'glass ':'')+(m.loading?'loading ':'')+(m.home?'home':'');
+ tiles(m.marks);
  $('tabs').replaceChildren(...m.tabs.map(t=>{const d=el('div','tab'+(t.active?' on':'')+(seen.has(t.id)?'':' in'));seen.add(t.id);d.title=t.title;
   if(t.icon){const i=el('img');i.src=t.icon;d.append(i)}
-  const x=el('button','','×');x.onclick=e=>{e.stopPropagation();send('close',t.id)};
+  const x=el('button');x.innerHTML='<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';x.onclick=e=>{e.stopPropagation();send('close',t.id)};
   d.append(el('span','',(t.priv?'🕶 ':'')+t.title),x);d.onclick=()=>send('sel',t.id);d.onauxclick=e=>{if(e.button==1)send('close',t.id)};return d}));
- if(document.activeElement!=q)q.value=m.url;$('star').textContent=m.star?'★':'☆';$('rl').textContent=m.loading?'✕':'⟳';
+ if(document.activeElement!=q)q.value=m.url;$('star').classList.toggle('on',m.star);$('rl').innerHTML=m.loading?'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>':'<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg>';
  if(mode=='menu')menu()};
 </script>
