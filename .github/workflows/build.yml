@@ -20,5 +20,5 @@ jobs:
           $iscc = Get-ChildItem "C:\Program Files*\Inno Setup*\ISCC.exe" | Select-Object -First 1
           & $iscc.FullName installer/setup.iss
           if ($LASTEXITCODE -ne 0) { exit 1 }
-      - run: gh release create "v1.0.0-${{ github.run_number }}" (Get-ChildItem dist).FullName --title "Glass Mini 1.0.0 (${{ github.run_number }})" --notes "Portable i Setup"
+      - run: gh release create "v1.0.1-${{ github.run_number }}" (Get-ChildItem dist).FullName --title "Glass Mini 1.0.1 (${{ github.run_number }})" --notes "Portable i Setup"
         env: { GH_TOKEN: "${{ github.token }}" }
