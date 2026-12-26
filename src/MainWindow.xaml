@@ -1,0 +1,21 @@
+<Window x:Class="GlassMini.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Glass Mini" Width="1100" Height="720" Background="#171A24">
+  <DockPanel>
+    <StackPanel x:Name="Bars" DockPanel.Dock="Top">
+      <ScrollViewer x:Name="TabScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+        <StackPanel x:Name="Tabs" Orientation="Horizontal" Margin="8,6,8,0"/>
+      </ScrollViewer>
+      <Border x:Name="Bar" Margin="8,6" Padding="4" CornerRadius="19" Background="#2A2F40">
+        <DockPanel>
+          <Button DockPanel.Dock="Left" Content="←" Click="Back"/>
+          <Button DockPanel.Dock="Left" Content="→" Click="Forward"/>
+          <Button DockPanel.Dock="Left" Content="⟳" Click="Reload"/>
+          <Button DockPanel.Dock="Right" Content="Styl" Click="ToggleStyle" Padding="8,0" ToolTip="Zmień wygląd"/>
+          <Button x:Name="Eco" DockPanel.Dock="Right" Click="ToggleEco" Padding="8,0"/>
+          <Button DockPanel.Dock="Right" Content="+" Click="NewTab" ToolTip="Nowa karta (Ctrl+T)"/>
+          <TextBox x:Name="Address" Margin="8,0" VerticalContentAlignment="Center" Background="Transparent" BorderThickness="0" Foreground="White" CaretBrush="White" FontSize="14" KeyDown="AddressKey" TextChanged="AddressChanged"/>
+        </DockPanel>
+      </Border>
+    </StackPanel>
+    <Grid x:Name="Web"/>
+  </DockPanel>
+</Window>
